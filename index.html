@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Notion 讀書計時與統計系統</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --card-bg: #f7f6f3;
+    --text: #37352f;
+    --text-muted: #787774;
+    --border: #e3e2e0;
+    --primary: #2383e2;
+    --primary-hover: #1b6ec2;
+    --accent: #0f7b6c;
+    --danger: #eb5757;
+    --bar-bg: #e9e9e7;
+  }
+
+  [data-theme="dark"] {
+    --bg: #191919;
+    --card-bg: #252525;
+    --text: #ebebeb;
+    --text-muted: #9b9b9b;
+    --border: #373737;
+    --primary: #529cca;
+    --primary-hover: #4287b0;
+    --accent: #4dab9a;
+    --danger: #ff7369;
+    --bar-bg: #333333;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 100vh;
+    padding: 12px;
+    transition: background-color 0.2s, color 0.2s;
+  }
+
+  .widget {
+    width: 100%;
+    max-width: 440px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    background: var(--bg);
+  }
+
+  /* 頂部導覽 */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+  }
+
+  .nav-tabs { display: flex; gap: 6px; }
+
+  .tab-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 14px;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  .tab-btn.active {
+    background: var(--card-bg);
+    color: var(--text);
+  }
+
+  .theme-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  /* 模式切換與設定 */
+  .mode-switch {
+    display: flex;
+    background: var(--card-bg);
+    padding: 4px;
+    border-radius: 8px;
+    margin-bottom: 12px;
+  }
+
+  .mode-btn {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    padding: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  .mode-btn.active {
+    background: var(--bg);
+    color: var(--text);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+
+  .presets {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+    justify-content: center;
+  }
+
+  .preset-btn, .custom-min {
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .custom-min {
+    width: 72px;
+    text-align: center;
+    cursor: text;
+  }
+
+  .tag-input {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--card-bg);
+    color: var(--text);
+    font-size: 13px;
+    margin-bottom: 14px;
+    outline: none;
+  }
+
+  /* 計時器顯示 */
+  .timer-display {
+    text-align: center;
+    font-size: 46px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 1px;
+    margin: 10px 0 16px;
+  }
+
+  .controls {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+  }
+
+  .btn {
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  .btn-primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+
+  .btn-primary:hover { background: var(--primary-hover); }
+
+  .btn-save {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  .toast {
+    text-align: center;
+    font-size: 12px;
+    color: var(--accent);
+    min-height: 18px;
+    margin-top: 10px;
+  }
+
+  /* 統計總結區塊 */
+  .hidden { display: none; }
+
+  .period-switch {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .period-btn {
+    flex: 1;
+    padding: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text-muted);
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  .period-btn.active {
+    border-color: var(--primary);
+    color: var(--primary);
+    background: var(--card-bg);
+  }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .kpi-box {
+    background: var(--card-bg);
+    padding: 10px;
+    border-radius: 8px;
+  }
+
+  .kpi-label { font-size: 11px; color: var(--text-muted); margin-bottom: 4px; }
+  .kpi-value { font-size: 18px; font-weight: 700; }
+
+  /* 長條圖 */
+  .chart-section {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+
+  .section-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+  }
+
+  .bar-chart {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    height: 90px;
+    gap: 6px;
+    padding-top: 14px;
+  }
+
+  .bar-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: 100%;
+    justify-content: flex-end;
+  }
+
+  .bar-val { font-size: 10px; color: var(--text-muted); margin-bottom: 2px; }
+
+  .bar-fill {
+    width: 100%;
+    max-width: 24px;
+    background: var(--primary);
+    border-radius: 4px 4px 0 0;
+    min-height: 2px;
+    transition: height 0.3s;
+  }
+
+  .bar-label { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+
+  /* 科目清單 */
+  .tag-list { display: flex; flex-direction: column; gap: 8px; }
+  .tag-row { font-size: 12px; }
+  .tag-meta { display: flex; justify-content: space-between; margin-bottom: 3px; }
+  .progress-bg { width: 100%; height: 6px; background: var(--bar-bg); border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--accent); }
+
+  /* 備份工具列 */
+  .data-tools {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+
+  .link-btn {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 11px;
+    cursor: pointer;
+    text-decoration: underline;
+  }
+  .link-btn.danger { color: var(--danger); }
+</style>
+</head>
+<body>
+
+<div class="widget">
+  <!-- 頂部切換列 -->
+  <div class="header">
+    <div class="nav-tabs">
+      <button class="tab-btn active" onclick="switchTab('timer', this)">計時器</button>
+      <button class="tab-btn" onclick="switchTab('summary', this)">週 / 月總結</button>
+    </div>
+    <button class="theme-btn" onclick="toggleTheme()">深淺切換</button>
+  </div>
+
+  <!-- 視圖一：計時器 -->
+  <div id="view-timer">
+    <div class="mode-switch">
+      <button class="mode-btn active" id="btn-countdown" onclick="setMode('countdown')">番茄鐘 (倒數)</button>
+      <button class="mode-btn" id="btn-countup" onclick="setMode('countup')">正數計時 (碼錶)</button>
+    </div>
+
+    <div class="presets" id="preset-box">
+      <button class="preset-btn" onclick="setCountdownMinutes(25)">25 分</button>
+      <button class="preset-btn" onclick="setCountdownMinutes(50)">50 分</button>
+      <input type="number" class="custom-min" id="customMin" placeholder="自訂分" min="1" max="300" onchange="setCustomMinutes()">
+    </div>
+
+    <input type="text" class="tag-input" id="tagInput" placeholder="輸入科目或標籤（例：統計學、英文閱讀）">
+
+    <div class="timer-display" id="display">25:00</div>
+
+    <div class="controls">
+      <button class="btn btn-primary" id="startBtn" onclick="toggleTimer()">開始</button>
+      <button class="btn" onclick="resetTimer()">重設</button>
+      <button class="btn btn-save" onclick="finishAndSave()">完成並紀錄</button>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <!-- 視圖二：統計總結 -->
+  <div id="view-summary" class="hidden">
+    <div class="period-switch">
+      <button class="period-btn active" id="btn-week" onclick="renderSummary('week')">本週總結</button>
+      <button class="period-btn" id="btn-month" onclick="renderSummary('month')">本月總結</button>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-box">
+        <div class="kpi-label" id="kpi-title-1">本週累計時長</div>
+        <div class="kpi-value" id="kpi-total">0 小時 0 分</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-label" id="kpi-title-2">每日平均</div>
+        <div class="kpi-value" id="kpi-avg">0 小時 0 分</div>
+      </div>
+    </div>
+
+    <div class="chart-section">
+      <div class="section-title" id="chart-title">每日時數分佈 (小時)</div>
+      <div class="bar-chart" id="bar-chart"></div>
+    </div>
+
+    <div class="chart-section">
+      <div class="section-title">科目時長佔比</div>
+      <div class="tag-list" id="tag-list"></div>
+    </div>
+
+    <div class="data-tools">
+      <div>
+        <button class="link-btn" onclick="exportData()">匯出備份</button>
+        <button class="link-btn" onclick="document.getElementById('importFile').click()">匯入備份</button>
+        <input type="file" id="importFile" class="hidden" accept=".json" onchange="importData(event)">
+      </div>
+      <button class="link-btn danger" onclick="clearAllData()">清除全部紀錄</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'notion_study_records_v1';
+  let mode = 'countdown'; // 'countdown' | 'countup'
+  let isRunning = false;
+  let timerInterval = null;
+  let startTime = 0;
+  let accumulatedMs = 0;
+  let targetMs = 25 * 60 * 1000;
+  let currentSummaryPeriod = 'week';
+
+  // 初始化主題
+  if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+    document.documentElement.setAttribute('data-theme', 'dark');
+  }
+
+  function toggleTheme() {
+    const current = document.documentElement.getAttribute('data-theme');
+    document.documentElement.setAttribute('data-theme', current === 'dark' ? 'light' : 'dark');
+  }
+
+  // 頁面分頁切換
+  function switchTab(tab, el) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('view-timer').classList.toggle('hidden', tab !== 'timer');
+    document.getElementById('view-summary').classList.toggle('hidden', tab !== 'summary');
+    if (tab === 'summary') renderSummary(currentSummaryPeriod);
+  }
+
+  // 切換倒數 / 正數模式
+  function setMode(newMode) {
+    pauseTimer();
+    mode = newMode;
+    accumulatedMs = 0;
+    document.getElementById('btn-countdown').classList.toggle('active', mode === 'countdown');
+    document.getElementById('btn-countup').classList.toggle('active', mode === 'countup');
+    document.getElementById('preset-box').classList.toggle('hidden', mode !== 'countdown');
+    updateDisplay();
+  }
+
+  function setCountdownMinutes(mins) {
+    pauseTimer();
+    accumulatedMs = 0;
+    targetMs = mins * 60 * 1000;
+    updateDisplay();
+  }
+
+  function setCustomMinutes() {
+    const val = parseInt(document.getElementById('customMin').value, 10);
+    if (val > 0) setCountdownMinutes(val);
+  }
+
+  // 計時核心控制（使用時間戳計算，避免背景休眠誤差）
+  function toggleTimer() {
+    isRunning ? pauseTimer() : startTimer();
+  }
+
+  function startTimer() {
+    isRunning = true;
+    startTime = Date.now();
+    document.getElementById('startBtn').textContent = '暫停';
+    timerInterval = setInterval(tick, 200);
+  }
+
+  function pauseTimer() {
+    if (!isRunning) return;
+    isRunning = false;
+    accumulatedMs += Date.now() - startTime;
+    clearInterval(timerInterval);
+    document.getElementById('startBtn').textContent = '繼續';
+  }
+
+  function resetTimer() {
+    pauseTimer();
+    accumulatedMs = 0;
+    document.getElementById('startBtn').textContent = '開始';
+    updateDisplay();
+  }
+
+  function tick() {
+    const currentElapsed = accumulatedMs + (Date.now() - startTime);
+    if (mode === 'countdown') {
+      const remaining = targetMs - currentElapsed;
+      if (remaining <= 0) {
+        pauseTimer();
+        playBeep();
+        const recordedSec = Math.round(targetMs / 1000);
+        saveRecord(recordedSec);
+        accumulatedMs = 0;
+        document.getElementById('startBtn').textContent = '開始';
+        updateDisplay();
+        showToast(`番茄鐘完成！已自動紀錄 ${formatDurationText(recordedSec)}`);
+        return;
+      }
+    }
+    updateDisplay();
+  }
+
+  function updateDisplay() {
+    const currentElapsed = isRunning ? accumulatedMs + (Date.now() - startTime) : accumulatedMs;
+    const displayEl = document.getElementById('display');
+
+    if (mode === 'countup') {
+      const totalSec = Math.floor(currentElapsed / 1000);
+      displayEl.textContent = formatClock(totalSec, true);
+    } else {
+      const remSec = Math.max(0, Math.ceil((targetMs - currentElapsed) / 1000));
+      displayEl.textContent = formatClock(remSec, remSec >= 3600);
+    }
+  }
+
+  function formatClock(totalSeconds, forceHours) {
+    const hrs = Math.floor(totalSeconds / 3600);
+    const mins = Math.floor((totalSeconds % 3600) / 60);
+    const secs = totalSeconds % 60;
+    const pad = n => String(n).padStart(2, '0');
+    return (forceHours || hrs > 0) ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+  }
+
+  // 手動完成並寫入紀錄
+  function finishAndSave() {
+    const currentElapsed = isRunning ? accumulatedMs + (Date.now() - startTime) : accumulatedMs;
+    const sec = Math.floor(currentElapsed / 1000);
+    if (sec < 10) {
+      showToast('專注時間未滿 10 秒，未列入紀錄');
+      return;
+    }
+    saveRecord(sec);
+    resetTimer();
+    showToast(`已成功紀錄：${formatDurationText(sec)}`);
+  }
+
+  function getLocalDateStr(dateObj) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function saveRecord(seconds) {
+    const records = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    const tag = document.getElementById('tagInput').value.trim() || '一般讀書';
+    records.push({
+      id: Date.now(),
+      date: getLocalDateStr(new Date()),
+      seconds,
+      mode,
+      tag
+    });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 3500);
+  }
+
+  // 提示音（內建 Web Audio API，不依賴外部音檔）
+  function playBeep() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [0, 0.25].forEach(delay => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.15, ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.2);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + delay);
+        osc.stop(ctx.currentTime + delay + 0.2);
+      });
+    } catch (e) {}
+  }
+
+  // 統計報表計算與渲染
+  function formatDurationText(totalSeconds) {
+    const hrs = Math.floor(totalSeconds / 3600);
+    const mins = Math.floor((totalSeconds % 3600) / 60);
+    if (hrs === 0 && mins === 0) return `${totalSeconds} 秒`;
+    return `${hrs} 小時 ${mins} 分`;
+  }
+
+  function renderSummary(period) {
+    currentSummaryPeriod = period;
+    document.getElementById('btn-week').classList.toggle('active', period === 'week');
+    document.getElementById('btn-month').classList.toggle('active', period === 'month');
+
+    const records = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    const now = new Date();
+    let filtered = [];
+    let chartData = [];
+
+    if (period === 'week') {
+      // 計算本週一至週日
+      const day = now.getDay();
+      const diffToMon = day === 0 ? -6 : 1 - day;
+      const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMon);
+      const dayNames = ['一', '二', '三', '四', '五', '六', '日'];
+      const weekDates = [];
+
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+        const dateStr = getLocalDateStr(d);
+        weekDates.push(dateStr);
+        chartData.push({ label: dayNames[i], seconds: 0, dateStr });
+      }
+
+      filtered = records.filter(r => weekDates.includes(r.date));
+      filtered.forEach(r => {
+        const idx = weekDates.indexOf(r.date);
+        if (idx !== -1) chartData[idx].seconds += r.seconds;
+      });
+
+      const totalSec = filtered.reduce((acc, r) => acc + r.seconds, 0);
+      const elapsedDays = day === 0 ? 7 : day;
+      document.getElementById('kpi-title-1').textContent = '本週累計時長';
+      document.getElementById('kpi-total').textContent = formatDurationText(totalSec);
+      document.getElementById('kpi-title-2').textContent = '本週日均（至今日）';
+      document.getElementById('kpi-avg').textContent = formatDurationText(Math.round(totalSec / elapsedDays));
+      document.getElementById('chart-title').textContent = '本週每日時數分佈 (小時)';
+
+    } else {
+      // 計算本月
+      const ymPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      filtered = records.filter(r => r.date.startsWith(ymPrefix));
+
+      const weekBuckets = [0, 0, 0, 0, 0];
+      const activeDays = new Set();
+      filtered.forEach(r => {
+        activeDays.add(r.date);
+        const dayOfMonth = parseInt(r.date.split('-')[2], 10);
+        const weekIdx = Math.min(4, Math.floor((dayOfMonth - 1) / 7));
+        weekBuckets[weekIdx] += r.seconds;
+      });
+
+      chartData = weekBuckets.map((sec, idx) => ({
+        label: `第${idx + 1}週`,
+        seconds: sec
+      }));
+
+      const totalSec = filtered.reduce((acc, r) => acc + r.seconds, 0);
+      const daysCount = activeDays.size || 1;
+      document.getElementById('kpi-title-1').textContent = `${now.getMonth() + 1}月累計時長`;
+      document.getElementById('kpi-total').textContent = formatDurationText(totalSec);
+      document.getElementById('kpi-title-2').textContent = `讀書日均 (${activeDays.size} 天)`;
+      document.getElementById('kpi-avg').textContent = formatDurationText(activeDays.size ? Math.round(totalSec / daysCount) : 0);
+      document.getElementById('chart-title').textContent = '本月各週時數分佈 (小時)';
+    }
+
+    // 繪製長條圖
+    const maxSec = Math.max(...chartData.map(d => d.seconds), 1);
+    const barChartEl = document.getElementById('bar-chart');
+    barChartEl.innerHTML = chartData.map(d => {
+      const pct = Math.round((d.seconds / maxSec) * 100);
+      const hrsText = (d.seconds / 3600).toFixed(1);
+      return `
+        <div class="bar-col">
+          <div class="bar-val">${d.seconds > 0 ? hrsText : ''}</div>
+          <div class="bar-fill" style="height: ${Math.max(pct, 3)}%"></div>
+          <div class="bar-label">${d.label}</div>
+        </div>
+      `;
+    }).join('');
+
+    // 繪製科目佔比
+    const tagMap = {};
+    let periodTotalSec = 0;
+    filtered.forEach(r => {
+      tagMap[r.tag] = (tagMap[r.tag] || 0) + r.seconds;
+      periodTotalSec += r.seconds;
+    });
+
+    const sortedTags = Object.entries(tagMap).sort((a, b) => b[1] - a[1]);
+    const tagListEl = document.getElementById('tag-list');
+
+    if (sortedTags.length === 0) {
+      tagListEl.innerHTML = `<div style="font-size:12px; color:var(--text-muted);">此時段尚無讀書紀錄</div>`;
+    } else {
+      tagListEl.innerHTML = sortedTags.map(([tag, sec]) => {
+        const pct = Math.round((sec / periodTotalSec) * 100);
+        return `
+          <div class="tag-row">
+            <div class="tag-meta">
+              <span>${tag}</span>
+              <span>${formatDurationText(sec)} (${pct}%)</span>
+            </div>
+            <div class="progress-bg">
+              <div class="progress-fill" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  // 資料備份與還原
+  function exportData() {
+    const data = localStorage.getItem(STORAGE_KEY) || '[]';
+    const blob = new Blob([data], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `study-records-${getLocalDateStr(new Date())}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function importData(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      try {
+        const parsed = JSON.parse(e.target.result);
+        if (Array.isArray(parsed)) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+          renderSummary(currentSummaryPeriod);
+          alert('紀錄匯入成功');
+        }
+      } catch (err) {
+        alert('檔案格式錯誤');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function clearAllData() {
+    if (confirm('確定要清除所有歷史讀書紀錄嗎？建議先執行匯出備份。')) {
+      localStorage.removeItem(STORAGE_KEY);
+      renderSummary(currentSummaryPeriod);
+    }
+  }
+</script>
+</body>
+</html>
